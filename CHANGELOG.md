@@ -1,6 +1,6 @@
 # @interop/http-signature-zcap-invoke ChangeLog
 
-## 6.3.0 - TBD
+## 6.3.0 - 2026-09-27
 
 ### Changed
 - Update to latest `@interop/http-digest-header@3.2.0` (incremental blob digest).
