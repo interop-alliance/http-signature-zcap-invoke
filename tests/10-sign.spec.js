@@ -399,6 +399,54 @@ describe('signCapabilityInvocation', function() {
           await verify({signed, Suite, keyPair});
         });
 
+        it('a valid root zCap with a large body, using the ' +
+          'caller-supplied Digest header without reading the body',
+        async function() {
+          // a `Blob` subclass whose body-reading methods throw; this
+          // proves `signCapabilityInvocation` never reads the body when a
+          // `digest` header has already been supplied by the caller
+          // (e.g. computed incrementally for a large upload).
+          class ThrowingBlob extends Blob {
+            arrayBuffer() {
+              throw new Error('must not read body: arrayBuffer() called');
+            }
+
+            bytes() {
+              throw new Error('must not read body: bytes() called');
+            }
+
+            stream() {
+              throw new Error('must not read body: stream() called');
+            }
+
+            text() {
+              throw new Error('must not read body: text() called');
+            }
+          }
+          const digest = 'mh=uEiBfjwT2o6iSqqu922zyc4lEk3c5YNSjJbEF_uRu70ME8Q';
+          const body = new ThrowingBlob(['irrelevant large payload'],
+            {type: 'application/octet-stream'});
+          const signed = await signCapabilityInvocation({
+            url: TEST_URL,
+            method,
+            headers: {
+              // capitalized on purpose to pin the case-insensitive handling
+              Digest: digest,
+              'content-type': 'application/octet-stream',
+              date: new Date().toUTCString()
+            },
+            body,
+            invocationSigner,
+            capabilityAction: 'read'
+          });
+          shouldBeAnAuthorizedRequest(signed);
+          signed.digest.should.equal(digest);
+          const headersMatch = signed.authorization.match(/headers="([^"]+)"/);
+          should.exist(headersMatch);
+          headersMatch[1].split(' ').should.include('digest');
+          await verify({signed, Suite, keyPair});
+        });
+
         it('a valid root zCap with UPPERCASE headers', async function() {
           const signed = await signCapabilityInvocation({
             url: TEST_URL,
