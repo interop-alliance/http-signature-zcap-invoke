@@ -1,6 +1,6 @@
 # @interop/http-signature-zcap-invoke ChangeLog
 
-## 6.4.0 - TBD
+## 6.4.0 - 2026-12-16
 
 ### Changed
 
