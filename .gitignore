@@ -15,3 +15,9 @@ v8.log
 .c9revisions
 npm-debug.log
 .nyc_output
+package-lock.json
+*.tsbuildinfo
+dist
+playwright-report/
+test-results/
+.vite/
