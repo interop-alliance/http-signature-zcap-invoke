@@ -1,5 +1,24 @@
 # @interop/http-signature-zcap-invoke ChangeLog
 
+## 6.4.0 - TBD
+
+### Changed
+- Compress delegated zcaps with `node:zlib` `gzipSync` in Node.js and
+  `CompressionStream` in browsers. Remove the `pako` dependency.
+- Browsers now need `CompressionStream` to invoke delegated zcaps
+  (Chrome 80+, Firefox 113+, Safari 16.4+).
+- Add a `react-native` entry that compresses delegated zcaps with `fflate`.
+- Encode base64 and base64url with `@scure/base`.
+
+### Fixed
+- Encode signatures correctly when the signer returns a `Uint8Array` view
+  with a non-zero `byteOffset`.
+- Accept a signature returned as a `Buffer` from another realm or as a plain
+  array of bytes.
+- Reject a root zcap object that has no string `id`.
+- Reject a capability id, `capabilityAction` or `invocationSigner.id`
+  containing a double quote or control character.
+
 ## 6.3.0 - 2026-09-27
 
 ### Changed
