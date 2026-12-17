@@ -17,13 +17,14 @@ This is a **signing-only** library. Verification lives in the separate
 
 ```
 lib/
-  index.js          Public API — exports signCapabilityInvocation
-  util.js           Node.js helpers: base64Encode, base64urlEncode, isBrowser=false
-  util-browser.js   Browser shim (same API, uses btoa / Uint8Array.toBase64)
+  index.js               Public API — exports signCapabilityInvocation
+  encode.js              Node.js helpers: encodeCapability (node:zlib gzipSync), isBrowser=false
+  encode-browser.js      Browser shim (same API, gzip via CompressionStream)
+  encode-reactnative.js  React Native shim (same API, gzip via fflate)
 ```
 
-The `browser` field in `package.json` swaps `util.js` → `util-browser.js` at
-bundle time.
+The `browser` field in `package.json` swaps `encode.js` → `encode-browser.js` at
+bundle time. The `react-native` field swaps it for `encode-reactnative.js`.
 
 ### Public API
 
@@ -87,7 +88,8 @@ recomputed.
 |----------------------------------------|--------------------------------------------------------------|
 | `@digitalbazaar/http-signature-header` | Builds the `Authorization` header string and signature input |
 | `@digitalbazaar/http-digest-header`    | Computes the `Digest` header (multihash)                     |
-| `pako`                                 | gzip compression for delegated zcap object                   |
+| `fflate`                               | gzip for delegated zcaps in React Native                     |
+| `@scure/base`                          | base64 / base64url encoding                                  |
 
 ## Testing
 

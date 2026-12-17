@@ -464,6 +464,48 @@ describe('signCapabilityInvocation', function() {
           await verify({signed, Suite, keyPair});
         });
 
+        it('a signature returned as a view into a larger buffer',
+          async function() {
+            // signers may return a `Uint8Array` with a non-zero `byteOffset`
+            const offsetSigner = {
+              id: invocationSigner.id,
+              async sign({data}) {
+                const signature = await invocationSigner.sign({data});
+                const padded = new Uint8Array(signature.length + 16);
+                padded.set(signature, 16);
+                return padded.subarray(16);
+              }
+            };
+            const signed = await signCapabilityInvocation({
+              url: TEST_URL,
+              method,
+              headers: {date: new Date().toUTCString()},
+              invocationSigner: offsetSigner,
+              capabilityAction: 'read'
+            });
+            shouldBeAnAuthorizedRequest(signed);
+            await verify({signed, Suite, keyPair});
+          });
+
+        it('a signature returned as a plain array of bytes',
+          async function() {
+            const arraySigner = {
+              id: invocationSigner.id,
+              async sign({data}) {
+                return Array.from(await invocationSigner.sign({data}));
+              }
+            };
+            const signed = await signCapabilityInvocation({
+              url: TEST_URL,
+              method,
+              headers: {date: new Date().toUTCString()},
+              invocationSigner: arraySigner,
+              capabilityAction: 'read'
+            });
+            shouldBeAnAuthorizedRequest(signed);
+            await verify({signed, Suite, keyPair});
+          });
+
         it('a valid delegated zCap', async function() {
           const delegatorController = 'did:test:delegator';
           const delegatorKey = await KeyPair.generate({
@@ -533,7 +575,10 @@ describe('signCapabilityInvocation', function() {
             invocationSigner
           });
           shouldBeAnAuthorizedRequest(signed);
-          signed['capability-invocation'].should.include('zcap capability="');
+          // `H4sI` is the base64url form of the gzip magic bytes and the
+          // DEFLATE method byte
+          signed['capability-invocation'].should.match(
+            /^zcap capability="H4sI[A-Za-z0-9_-]+",action="read"$/);
           signed.digest.should.exist;
           signed.host = signed.host || new URL(TEST_URL).host;
           const {verified, error} = await verifyCapabilityInvocation({
@@ -864,6 +909,96 @@ describe('signCapabilityInvocation', function() {
           error.cause.message.should
             .contain('"capabilityAction" must be a string.');
         });
+
+        it('a root zCap object without an id', async function() {
+          let error;
+          let result = null;
+          try {
+            result = await signCapabilityInvocation({
+              url: TEST_URL,
+              method,
+              headers: {date: new Date().toUTCString()},
+              invocationSigner,
+              capability: {'@context': 'https://w3id.org/zcap/v1'},
+              capabilityAction: 'read'
+            });
+          } catch(e) {
+            error = e;
+          }
+          should.not.exist(result);
+          should.exist(error);
+          error.cause.should.be.an.instanceOf(TypeError);
+          error.cause.message.should
+            .contain('A root "capability" must have a string "id".');
+        });
+
+        it('a capability id containing a double quote', async function() {
+          let error;
+          let result = null;
+          try {
+            result = await signCapabilityInvocation({
+              url: TEST_URL,
+              method,
+              headers: {date: new Date().toUTCString()},
+              invocationSigner,
+              capability: 'urn:zcap:root:x",action="write',
+              capabilityAction: 'read'
+            });
+          } catch(e) {
+            error = e;
+          }
+          should.not.exist(result);
+          should.exist(error);
+          error.cause.should.be.an.instanceOf(TypeError);
+          error.cause.message.should
+            .contain('The "capability" id must not contain');
+        });
+
+        it('a capabilityAction containing a double quote', async function() {
+          let error;
+          let result = null;
+          try {
+            result = await signCapabilityInvocation({
+              url: TEST_URL,
+              method,
+              headers: {date: new Date().toUTCString()},
+              invocationSigner,
+              capabilityAction: 'read",foo="bar'
+            });
+          } catch(e) {
+            error = e;
+          }
+          should.not.exist(result);
+          should.exist(error);
+          error.cause.should.be.an.instanceOf(TypeError);
+          error.cause.message.should
+            .contain('"capabilityAction" must not contain');
+        });
+
+        it('an invocationSigner.id containing a double quote',
+          async function() {
+            let error;
+            let result = null;
+            try {
+              result = await signCapabilityInvocation({
+                url: TEST_URL,
+                method,
+                headers: {date: new Date().toUTCString()},
+                invocationSigner: {
+                  id: 'did:key:foo",algorithm="hs2019',
+                  sign: invocationSigner.sign
+                },
+                capabilityAction: 'read'
+              });
+            } catch(e) {
+              error = e;
+            }
+            should.not.exist(result);
+            should.exist(error);
+            error.cause.should.be.an.instanceOf(TypeError);
+            error.cause.message.should
+              .contain('"invocationSigner.id" must not contain');
+          });
       });
     });
   });
